@@ -429,7 +429,7 @@ local function setup_conversion(workdir)
 	local tmp_repos = workdir .. "/pkgrepos/"
 	create_base_repo_conf(tmp_repos .. options.repo_name .. ".conf")
 
-	local pkg = "pkg -o PKG_DBDIR=" .. tmp_db .. " -o REPOS_DIR=" .. options.rootdir .. "/etc/pkg," .. tmp_repos .. " "
+	local pkg = "pkg -o PKG_DBDIR=" .. tmp_db .. " -o REPOS_DIR=" .. options.rootdir .. "/etc/pkg," .. repo_conf_dir() .. "," .. tmp_repos .. " "
 
 	assert(os.execute(pkg .. "-o IGNORE_OSVERSION=yes update"))
 
