@@ -22,6 +22,7 @@ local options = {
 	repo_name = "FreeBSD-base",
 	rootdir = "/",
 	jail = nil,
+	kernel_package_name = nil,
 }
 
 local function repo_conf_dir()
@@ -362,19 +363,29 @@ local function select_packages(pkg)
 	return selected
 end
 
+local function select_kernel_package()
+	if options.kernel_package_name == nil then
+		return {
+			-- Most architectures use this
+			["FreeBSD-kernel-generic"] = true,
+			-- PowerPC uses either of these, depending on platform
+			["FreeBSD-kernel-generic64"] = true,
+			["FreeBSD-kernel-generic64le"] = true,
+		}
+	else
+		return {
+			[options.kernel_package_name] = true
+		}
+	end
+end
+
 local function select_package_sets(pkg)
 	local components = {
 		["kernel"] = {},
 		["kernel-dbg"] = {},
 	}
 
-	local kernel_packages = {
-		-- Most architectures use this
-		["FreeBSD-kernel-generic"] = true,
-		-- PowerPC uses either of these, depending on platform
-		["FreeBSD-kernel-generic64"] = true,
-		["FreeBSD-kernel-generic64le"] = true,
-	}
+	local kernel_packages = select_kernel_package()
 
 	local rquery = capture(pkg .. "rquery -U -r " .. options.repo_name .. " %n")
 	for package in rquery:gmatch("[^\n]+") do
@@ -574,16 +585,17 @@ end
 local usage = [[
 Usage: pkgbasify.lua [options]
 
-    -h, --help            Print this usage message and exit
-    --version             Print the version and exit
-    --force               Attempt conversion even if /usr/bin/uname
-                          is owned by a package.
-    --repo-name <name>    Name of the pkgbase repository (Default: FreeBSD-base)
-    --no-create-repo-conf Don't create a repository configuration,
-                          requires the user to configure a pkgbase repository
-    --rootdir <dir>       Operate on the given directory rather than /
-    --jail <jail>         Operate on the jail with the given jid or name,
-                          matching the version of the jail's userland.
+    -h, --help               Print this usage message and exit
+    --version                Print the version and exit
+    --force                  Attempt conversion even if /usr/bin/uname
+                             is owned by a package.
+    --repo-name <name>       Name of the pkgbase repository (Default: FreeBSD-base)
+    --no-create-repo-conf    Don't create a repository configuration,
+                             requires the user to configure a pkgbase repository
+    --rootdir <dir>          Operate on the given directory rather than /
+    --jail <jail>            Operate on the jail with the given jid or name,
+                             matching the version of the jail's userland.
+    --kernel-package <name>  Use the given kernel package name instead of generic.
 ]]
 
 local function parse_options()
@@ -618,6 +630,12 @@ local function parse_options()
 			end
 			options.jail = arg[i]
 			options.rootdir = capture("jls -j " .. options.jail .. " -h path"):match(".+\n(.*)")
+		elseif arg[i] == "--kernel-package" then
+			i = i + 1
+			if i > #arg then
+				fatal("--kernel-package requires an argument")
+			end
+			options.kernel_package_name = arg[i]
 		else
 			io.stderr:write("Error: unknown option " .. arg[i] .. "\n")
 			io.stderr:write(usage)
